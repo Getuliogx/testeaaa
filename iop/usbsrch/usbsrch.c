@@ -34,11 +34,11 @@ static void *dispatch(int cmd, void *data, int size)
     return data;
 }
 
+/* O RPC e registrado de forma SINCRONA dentro do _start: quando o SifLoadModule do jogo volta, o servidor 0x01270010
+ * ja existe. Antes, o registro acontecia numa thread depois do retorno; no PS2 real a leitura lenta do CD escondia a
+ * corrida, mas no emulador o jogo faz o BindRpc logo apos a carga, nao acha o servidor e mostra "modem nao encontrado". */
 static void th_main(void *arg)
 {
-    sceSifInitRpc(0);
-    sceSifSetRpcQueue(&g_qd, GetThreadId());
-    sceSifRegisterRpc(&g_sd, USB_SRCH_RPC_ID, dispatch, g_rpcbuf, NULL, NULL, &g_qd);
     sceSifRpcLoop(&g_qd);
 }
 
@@ -50,7 +50,10 @@ int _start(int argc, char *argv[])
     th.stacksize = 0x1000; th.priority = 0x28;
     tid = CreateThread(&th);
     if (tid <= 0) return MODULE_NO_RESIDENT_END;
+    sceSifInitRpc(0);
+    sceSifSetRpcQueue(&g_qd, tid);
+    sceSifRegisterRpc(&g_sd, USB_SRCH_RPC_ID, dispatch, g_rpcbuf, NULL, NULL, &g_qd);
     StartThread(tid, NULL);
-    printf("[usbsrch] substituto iniciado\n");
+    printf("[usbsrch] substituto iniciado (RPC 0x%08x registrado no _start)\n", USB_SRCH_RPC_ID);
     return MODULE_RESIDENT_END;
 }

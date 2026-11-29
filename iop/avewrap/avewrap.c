@@ -359,10 +359,7 @@ static void *rpc_dispatch(int cmd, void *data, int size)
 /* ---------- threads ---------- */
 static void rpc_thread(void *arg)
 {
-    sceSifInitRpc(0);
-    sceSifSetRpcQueue(&g_qd, GetThreadId());
-    sceSifRegisterRpc(&g_sd, AVE_RPC_ID, rpc_dispatch, g_rpcbuf, NULL, NULL, &g_qd);
-    sceSifRpcLoop(&g_qd);
+    sceSifRpcLoop(&g_qd);   /* o registro do RPC e feito de forma sincrona no _start (ver abaixo) */
 }
 
 /* DHCP + log/heartbeat por UDP + descoberta automatica do servidor no PC */
@@ -424,6 +421,9 @@ int _start(int argc, char *argv[])
     th.attr = TH_C; th.option = 0; th.thread = rpc_thread; th.stacksize = 0x4000; th.priority = 0x28;
     tid = CreateThread(&th);
     if (tid <= 0) return MODULE_NO_RESIDENT_END;
+    sceSifInitRpc(0);
+    sceSifSetRpcQueue(&g_qd, tid);
+    sceSifRegisterRpc(&g_sd, AVE_RPC_ID, rpc_dispatch, g_rpcbuf, NULL, NULL, &g_qd);   /* servidor ja existe quando o _start retorna */
     StartThread(tid, NULL);
 
     th.thread = net_thread; th.priority = 0x30;
